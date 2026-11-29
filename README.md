@@ -94,38 +94,3 @@ Les indicateurs 24 et 25 restent au conteneur : l'analyse d'image et le BAD sont
 **Escale plutôt que manifeste (20 et 21).** Une escale porte souvent plusieurs manifestes : c'est le cas de 52 % des escales rapprochées, jusqu'à 7 manifestes. Entre le premier et le dernier manifeste d'une même escale, il s'écoule 30 heures en médiane, et jusqu'à 460 heures. Le choix de la règle compte donc : au niveau escale, on retient le premier manifeste enregistré pour l'indicateur 20 et le dernier apurement pour le 21. Pour calculer au manifeste, passer `CONFIG$unite_manifeste` à `"manifeste"`.
 
 **Doublons de la base 3.** Chaque demande de BESC de régul y figure exactement deux fois. Le script supprime les doublons au chargement : 2 114 lignes deviennent 1 057 demandes, soit 1 057 connaissements. L'indicateur 6 est calculé en connaissements distincts : **11,5 %** sur la période commune, et 4,2 % avec la formule initiale du plan.
-
-## Arbitrages du client (retours de septembre 2026)
-
-- **Indicateur 6 :** ratio calculé sur la période commune (20/02 - 30/06/2025) et en connaissements distincts, soit 11,5 %. La formule initiale du plan (4,2 %) est conservée en second.
-- **Indicateur 30 :** aucune exclusion. Les 12 311 conteneurs débarqués sans déclaration sont tous retenus, avec la part du transbordement (0,1 %, soit 12 conteneurs) et celle des hors gabarit (410).
-- **Indicateur 38 :** calcul E - D sans filtrage, sur tous les mouvements TBC. Le filtre EMBARQUEMENT / KIN reste disponible via `CONFIG$ind38_filtrage_kin`.
-- **Indicateurs 35 et 39 :** sans objet, confirmé par le client.
-- **Indicateur 42 :** supprimé (dépôt et liquidation le même jour).
-- **Escales PAPN :** consolidation validée (premier accostage, dernier appareillage). Le nombre de lignes par escale est suivi dans l'onglet Anomalies, en attendant la réponse de NAVIS.
-- **Catégories de conteneurs scannés :** typologie du client, à partir de la colonne C de la base 4.
-  1. 20 pieds (20, 20 H.G)
-  2. 40 pieds (40, 40 H.G)
-  3. 45 pieds
-  4. Transbordement (toute mention Transbo)
-  5. Autres (H.G seul, combinaisons de tailles)
-  
-  Une colonne distincte signale la mention H.G.
-- **Indicateurs 44 et 45 :** calculés à partir des seules bases NAVIS export (13 et 14), sans SYDONIA.
-- **Indicateur 15 :** calculé à partir des seules bases NAVIS transbordement (11 et 12), reçues.
-- **Indicateur 36 :** pas d'indicateur. SYDONIA ne fait pas le lien entre l'IM8 / IM4 et l'EX3 ; à reprendre à la mise en service du T1.
-- **Indicateur 37 :** calculé à partir de la base 17 et de TBC (base 5 / 6).
-- **Indicateurs 16, 31, 32, 33, 43 et 46 :** en attente des extractions SYDONIA.
-
-## Points à valider avec le client
-
-1. La règle de consolidation des escales PAPN.
-2. La règle d'exclusion des valeurs aberrantes (négatifs et P99).
-4. L'indicateur 6 : la base BESC de régul ne couvre que la période du 20/02 au 30/06/2025. Le ratio est donc donné de deux façons : selon la formule du plan, et sur la période commune.
-5. Les indicateurs 21, 25 et 27 ont une part élevée de délais négatifs. Il faut vérifier la définition des dates avec les producteurs de données.
-6. L'indicateur 34, croisement SH : la seule source de SH par conteneur est SYDONIA Bureau Port, qui ne couvre qu'environ 8 % des conteneurs TBC. Ce croisement restera donc très partiel, sauf si la base 17 (BEACH) contient le code SH.
-7. L'indicateur 38 : le plan filtre-t-il sur la colonne B (armateur) ? Le calcul actuel retient les mouvements EMBARQUEMENT à destination de KIN.
-8. L'indicateur 46 : le plan désigne la colonne N de la base 18, qui sert aussi de date de liquidation pour l'indicateur 43. Quelle colonne contient les conteneurs ?
-   - Si la colonne contient des dates, le code le détecte et ne calcule pas l'indicateur.
-9. La base 18 est citée pour 2024 comme pour 2025 : s'agit-il d'un seul fichier couvrant les deux années ?
-10. L'indicateur 37 : la prise en charge par TBC peut précéder l'apurement de l'IM8 au BEACH. Les délais négatifs sont donc conservés dans ce cas, comme pour les indicateurs 7 et 20.
