@@ -90,16 +90,16 @@ lisezmoi <- tibble(Section = c(
     "Cellules saisies en texte : jour/mois/année pour le CCC (bases 1 à 3), Global Access (4) et TBC (5, 6) ; année/mois/jour pour la PAPN (7, 8), NAVIS transbordement et export (11 à 14) ; mois/jour/année pour NAVIS import (9, 10) et SYDONIA (15 à 19). Les cellules au format date Excel sont lues directement. Les textes non lus sont signalés dans le journal. Formats modifiables dans 00_config.R.",
     "Voir l'onglet Rapprochements : clés utilisées et taux de correspondance. Les indicateurs croisant deux bases ne portent que sur les observations rapprochées.",
     paste0("Deux étapes. 1) Un numéro PAPN (colonne A) regroupe plusieurs lignes : arrivée en rade et accostage = premiers horodatages, appareillage = dernier. 2) Les numéros d'un même navire qui se chevauchent dans le temps (début avant la fin de l'escale en cours + ", CONFIG$papn_ecart_escale_h, " h) sont fusionnés en une seule escale physique : changement de poste, retour en rade, escale présente dans les deux bases. Une escale n'est ainsi comptée qu'une fois (indicateurs 9, 10, 17, 18, 19 et 20). Contrôle dans l'onglet Anomalies : nombre d'escales PAPN porte-conteneurs et feeders comparé à NAVIS."),
-    "Base BESC de régul disponible du 20/02 au 30/06/2025 seulement. Ratio retenu : sur la période commune (validé par le client). La formule initiale du plan est donnée en second.",
+    "Base BESC de régul disponible de février à juin 2025 seulement. Ratio retenu (demande du client) : BESC de régul / total des BESC émis du 01/02 au 30/06/2025 (base 1). Variantes en second.",
     "R - C : date du DAU moins date de visa de la régul. Un délai positif signifie que la régul a été visée avant le DAU (cas conforme à la règle) ; un délai négatif, qu'elle l'a été après. Les deux signes sont conservés (exclusion sous le P1 et au-dessus du P99).",
     paste0("Nouvel indicateur : attente en rade des porte-conteneurs et feeders en croisant les deux bases, arrivée en rade PAPN (J&L) -> ", if (CONFIG$ind9bis_date_navis == "accostage") "accostage NAVIS (col. I)" else "début du déchargement NAVIS (col. J)", ". Ne porte que sur les escales PAPN rapprochées d'une escale NAVIS (onglet Rapprochements) ; une observation par escale PAPN."),
     paste0("Déchargement du conteneur du navire mère (NAVIS transbordement, col. H) -> dépôt du DMT (base 19, col. H). Rapprochement par conteneur + navire mère, la date du manifeste devant tomber à ", CONFIG$tol_dmt_navis, " jours au plus du déchargement ; 2e passe sur le conteneur seul quand le nom du navire diffère. Si un conteneur a plusieurs DMT pour la même escale, le premier est retenu. Croisement par agent maritime (col. I de la base 19, intitulée NAVIRE_FEEDER mais contenant l'agent). Le plan signale qu'environ la moitié des DMT manquerait : voir le taux de rapprochement dans l'onglet Rapprochements."),
     "Conteneurs débarqués sans déclaration au moment du scanner (col. W vide), sans aucune exclusion (validé par le client). La part du transbordement et celle des hors gabarit sont indiquées. Devenir reconstitué par la date de livraison NAVIS.",
     "Plan révisé : un seul indicateur tous régimes (IM8 / BLD fusionnés), pour les mouvements TBC de provenance PNR (col. P) et de destination BZV (col. Q) rapprochés de NAVIS. Croisement SH limité aux conteneurs retrouvés dans SYDONIA (et BEACH quand disponible).",
-    "E - D (2025) / F - D (2024), soit date de sortie - date d'entrée, pour les mouvements de provenance BZV (col. P) et de destination KIN (col. Q). Filtres modifiables dans 00_config.R (CONFIG$filtre_34 et CONFIG$filtre_38).",
+    "E - D (2025) / F - D (2024), soit date de sortie - date d'entrée, pour les mouvements de provenance BZV ou PNR (col. P) et de destination KIN (col. Q). Filtres modifiables dans 00_config.R (CONFIG$filtre_34 et CONFIG$filtre_38).",
     "Plan révisé : bases 13 / 14 (NAVIS export), 17 (SYDONIA, IM8 apurés au BEACH) et 18 (SYDONIA export) pour les indicateurs 37, 43, 44, 45 et 46. Base 17 : 37 = entrée TBC (D) - apurement IM8 (M), en jours calendaires. Indicateur 36 sans objet (plan) : SYDONIA ne fait pas le lien entre l'IM8 / IM4 et l'EX3, possible à la mise en service du T1.",
     "Catégories validées par le client, à partir de la colonne C de la base 4 : 1 - 20 pieds (20, 20 H.G), 2 - 40 pieds (40, 40 H.G), 3 - 45 pieds, 4 - Transbordement (toute mention Transbo), 5 - Autres. Une colonne signale par ailleurs la mention H.G.",
-    "Synthese, Comparaison_2024_2025, Mensuel, Tranches, Croisement_SH, Croisement_produit, Croisements_autres, Ind6_global, Ind6_par_SH, Ind30_non_dedouanes, Ind30_mensuel, Ind46_couverture_EX1 (si bases reçues), GlobalAccess, Rapprochements, Qualite_donnees, Anomalies, Non_calculables, Journal.",
+    "Synthese, Comparaison_2024_2025, Mensuel, Tranches, Croisement_SH, SH_hors_regroupements, Croisement_produit, Croisements_autres, Ind6_global, Ind6_mensuel, Ind30_non_dedouanes, Ind30_mensuel, Ind46_couverture_EX1 (si bases reçues), GlobalAccess, Rapprochements, Qualite_donnees, Anomalies, Non_calculables, Journal.",
     "Dossier outputs/details : une ligne par observation (délai, statut retenu / exclu, dimensions) pour chaque indicateur."
   ))
 
@@ -111,19 +111,23 @@ ecrire("Comparaison_2024_2025", COMPARAISON, "Comparaison 2024 / 2025",
        "Évolution relative 2025 vs 2024.")
 #ecrire("Mensuel", MENSUEL, "Évolution mensuelle (observations retenues)")
 #ecrire("Tranches", TRANCHES, "Distribution des délais par tranche")
-ecrire("Croisement_SH", CROISEMENTS_SH, "Croisement des délais avec les catégories de produits (SH)",
-       "Modalités à faible effectif (n < 30) à interpréter avec prudence.")
+ecrire("Croisement_SH", CROISEMENTS_SH,
+       "Croisement des délais avec les regroupements de produits SH (indicateurs 22, 23, 24, 25, 26, 34 et 37)",
+       "Niveau 1 : 7 catégories ; niveau 2 : natures de marchandises. Classement par les 4 premiers chiffres du code SH11, selon le regroupement de l'année de l'observation (9001-9209 en industriel en 2024, en consommation courante en 2025). Modalités à faible effectif (n < 30) à interpréter avec prudence.")
+if (exists("HORS_REGROUPEMENT_SH") && nrow(HORS_REGROUPEMENT_SH) > 0)
+  ecrire("SH_hors_regroupements", HORS_REGROUPEMENT_SH,
+         "Codes SH (4 chiffres) non couverts par les regroupements du client",
+         "Observations retenues des indicateurs croisés dont la position SH ne tombe dans aucune plage : à rattacher si besoin dans 00_config.R.")
 ecrire("Croisement_produit", CROISEMENT_PRODUIT,
        "Croisement des délais par catégorie de produit (code SH11 et libellé, SYDONIA bases 15-16 et 17, col. H et I)",
        "Indicateurs 22, 23, 24, 25, 26, 34 et 37. Une ligne par indicateur, année et code SH11, triée par effectif décroissant. Modalités à faible effectif (n < 30) à interpréter avec prudence. Pour 37, produit lu dans la base 17. Pour 34, la ligne « Non identifié » regroupe les conteneurs absents de SYDONIA Bureau Port et de la base 17.")
 ecrire("Croisements_autres", CROISEMENTS_AUT, "Autres croisements (type de navire, zone de livraison, scanner, transit)")
 
 if (!is.null(IND6)) {
-  # ecrire("Ind6_global", IND6$global, "Indicateur 6 : part des BESC de régul",
-  #        "La base BESC de régul ne couvre qu'une partie de l'année : le ratio sur la période commune est à privilégier.")
-  ecrire("Ind6_par_SH", IND6$sh |> rename(n_besc_regul = regul, n_besc = besc),
-         "Indicateur 6 : part des BESC de régul par section du SH (période commune)",
-         "SH obtenu en rapprochant le n° de BL avec SYDONIA.")
+  ecrire("Ind6_global", IND6$global, "Indicateur 6 : part des BESC de régul (février à juin 2025)",
+         "La base BESC de régul ne couvre que février à juin 2025 : le ratio porte sur le total des BESC émis (base 1) sur ces mêmes mois.")
+  ecrire("Ind6_mensuel", IND6$mensuel, "Indicateur 6 : part des BESC de régul par mois",
+         "BESC de régul par mois d'ajout de la demande (base 3) ; BESC émis par mois de validation (base 1).")
 }
 if (!is.null(IND30)) {
   ecrire("Ind30_non_dedouanes", bind_rows(
