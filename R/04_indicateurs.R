@@ -36,6 +36,7 @@ REF <- tribble(
   "24", "I",           "Délai entre le dépôt du DAU (IM4) et l'analyse de l'image scannée",                           "jours",  list(2025),       FALSE, "SYDONIA + Global Access",       "AB (GA) - R (SYDONIA)",      "Date d'enregistrement du DAU",
   "25", "I",           "Délai entre l'émission du BAE (IM4) et l'émission du BAD",                                    "jours",  list(2024, 2025), FALSE, "SYDONIA + NAVIS",               "M (NAVIS) - V (SYDONIA)",    "Date d'enregistrement du DAU",
   "26", "I",           "Délai entre l'émission du BAE (IM4) et le BAS douane",                                        "jours",  list(2024, 2025), FALSE, "SYDONIA",                       "W - V",                      "Date d'enregistrement du DAU",
+  "26bis", "I",         "Délai entre l'émission du BAD et le BAS douane (positif = BAS après le BAD ; négatif = BAS avant le BAD)", "jours", list(2024, 2025), TRUE, "SYDONIA + NAVIS", "W (SYDONIA) - M (NAVIS), lien par n° de conteneur (C SYDONIA / A NAVIS)", "Date d'enregistrement du DAU",
   "27", "I",           "Délai entre l'émission du BAD et le chargement sur la remorque",                              "heures", list(2024, 2025), FALSE, "NAVIS",                         "N - M",                      "Émission du BAD",
   "28", "I",           "Délai entre l'émission du BAD et la livraison",                                               "heures", list(2024, 2025), FALSE, "NAVIS",                         "P - M",                      "Émission du BAD",
   "29", "I",           "Délai entre la livraison et le retour du conteneur vide",                                     "jours",  list(2024, 2025), FALSE, "NAVIS",                         "U - P",                      "Livraison",
@@ -184,6 +185,15 @@ ajouter("23", syd_im4_u |> transmute(date_ref = dau, delai_h = diff_h(bae, selec
 ajouter("26", syd_im4_u |> transmute(date_ref = dau, delai_h = diff_h(bas, bae), sh2, section_sh,
                                      produit_sh11, produit_lib, n_tc))
 
+# --- 26 bis. BAD (NAVIS) -> BAS douane (SYDONIA), par conteneur IM4 ---------------
+# Demande du client (10/12/2026) : W (base 15, SYDONIA) - M (base 9, NAVIS),
+# rapprochement par n° de conteneur (col. C SYDONIA / col. A NAVIS), même
+# lien que l'indicateur 25. Calculé aussi pour 2024 (bases 16 et 10).
+ajouter("26bis", syd_im4 |> inner_join(lien_syd_navis, by = "id_syd") |>
+          inner_join(navis |> select(id_nav, bad, type_livraison), by = "id_nav") |>
+          transmute(date_ref = dau, delai_h = diff_h(bas, bad), sh2, section_sh, produit_sh11, produit_lib,
+                    zone_livraison = type_livraison))
+
 # --- 24. DAU -> analyse de l'image scannée (par conteneur IM4) --------------------
 if (!is.null(ga)) {
   ajouter("24", syd_im4 |> inner_join(lien_syd_ga, by = "id_syd") |>
@@ -316,35 +326,44 @@ log_msg("Observations : ", nrow(obs_all), " brutes, ", nrow(obs), " retenues")
 # =============================================================================
 
 # --- 6. Part des BESC de régul -----------------------------------------------------
+# Demande du client (10/12/2026) : la base 3 ne couvre que février à juin 2025,
+# le ratio porte donc sur le total des BESC émis (base 1, date de validation)
+# sur ces mêmes mois complets (CONFIG$periode_ind6).
 IND6 <- NULL
 if (!is.null(besc) && !is.null(regul)) {
-  deb <- min(regul$ajoute, na.rm = TRUE); fin <- max(regul$ajoute, na.rm = TRUE)
-  # Unité d'observation : le connaissement (BL), pas la ligne de fichier
-  bl_regul <- unique(na.omit(regul$bl_norm))
-  bl_besc_an <- unique(na.omit(besc$bl_norm))
-  bl_besc_per <- unique(na.omit(besc$bl_norm[besc$validation >= deb & besc$validation < fin + days(1)]))
-  n_b_an <- length(bl_besc_an); n_r <- length(bl_regul); n_b_per <- length(bl_besc_per)
+  deb <- as.POSIXct(CONFIG$periode_ind6[["debut"]], tz = "UTC")
+  fin <- as.POSIXct(CONFIG$periode_ind6[["fin"]], tz = "UTC") + days(1)
+  besc_per  <- besc  |> filter(validation >= deb, validation < fin)
+  regul_per <- regul |> filter(ajoute >= deb, ajoute < fin)
+  n_r_besc <- n_distinct(regul_per$num_besc, na.rm = TRUE)
+  n_b_besc <- n_distinct(besc_per$num_besc, na.rm = TRUE)
+  n_r_bl   <- n_distinct(regul_per$bl_norm, na.rm = TRUE)
+  n_b_bl   <- n_distinct(besc_per$bl_norm, na.rm = TRUE)
+  # Les BESC de régul figurent-ils aussi dans la base 1 ? (contrôle du dénominateur)
+  n_regul_dans_besc <- sum(unique(na.omit(regul_per$num_besc)) %in% besc$num_besc)
+  periode <- paste0(format(deb, "%d/%m/%Y"), " - ", format(fin - days(1), "%d/%m/%Y"))
   IND6_global <- tibble(
-    calcul = c("Même période que la base BESC de régul (retenu, validé par le client)",
-               "Formule initiale du plan (BESC de régul sur la période disponible / BESC année entière)"),
-    periode = c(paste0(format(deb, "%d/%m/%Y"), " - ", format(fin, "%d/%m/%Y")),
-                paste0("Régul : ", format(deb, "%d/%m/%Y"), " - ", format(fin, "%d/%m/%Y"), " ; BESC : année 2025")),
-    n_besc_regul = n_r, n_besc = c(n_b_per, n_b_an),
-    unite = "Connaissements (BL) distincts",
-    part_regul = n_r / (n_r + c(n_b_per, n_b_an)))
-  # croisement SH (via BL -> SYDONIA), sur la période commune
-  IND6_sh <- bind_rows(
-    regul |> distinct(bl_norm) |> left_join(sh_par_bl, by = "bl_norm") |> mutate(type = "regul"),
-    besc |> filter(validation >= deb, validation < fin + days(1)) |> distinct(bl_norm) |>
-      left_join(sh_par_bl, by = "bl_norm") |> mutate(type = "besc")) |>
-    mutate(section_sh = coalesce(section_sh, "SH non identifié (BL absent de SYDONIA)")) |>
-    mutate(type = factor(type, levels = c("regul", "besc"))) |>
-    count(section_sh, type) |>
-    pivot_wider(names_from = type, values_from = n, values_fill = 0, names_expand = TRUE) |>
-    mutate(part_regul = regul / (regul + besc)) |>
-    arrange(desc(regul + besc))
-  IND6 <- list(global = IND6_global, sh = IND6_sh)
-  log_msg("Indicateur 6 : ", paste(round(100 * IND6_global$part_regul, 2), collapse = " % / "), " %")
+    calcul = c("BESC de régul / total des BESC émis sur la période (retenu)",
+               "BESC de régul / (BESC de régul + BESC émis) sur la période",
+               "Même calcul en connaissements (BL) distincts"),
+    periode = periode,
+    unite = c("BESC (n° distincts)", "BESC (n° distincts)", "Connaissements (BL) distincts"),
+    n_besc_regul = c(n_r_besc, n_r_besc, n_r_bl),
+    n_besc = c(n_b_besc, n_b_besc, n_b_bl),
+    part_regul = c(n_r_besc / n_b_besc, n_r_besc / (n_r_besc + n_b_besc), n_r_bl / n_b_bl),
+    commentaire = c(paste0("Total des BESC émis : base 1, date de validation (col. D) comprise dans la période. ",
+                           n_regul_dans_besc, " des ", n_r_besc, " BESC de régul figurent aussi dans la base 1."),
+                    "Variante si les BESC de régul ne sont pas comptés dans la base 1.",
+                    ""))
+  IND6_mensuel <- full_join(
+    regul_per |> count(mois = as.Date(floor_date(ajoute, "month")), name = "n_besc_regul"),
+    besc_per |> distinct(num_besc, .keep_all = TRUE) |>
+      count(mois = as.Date(floor_date(validation, "month")), name = "n_besc"), by = "mois") |>
+    mutate(across(c(n_besc_regul, n_besc), ~ coalesce(.x, 0L)), part_regul = n_besc_regul / n_besc) |>
+    arrange(mois)
+  IND6 <- list(global = IND6_global, mensuel = IND6_mensuel)
+  log_msg("Indicateur 6 (", periode, ") : ", n_r_besc, " BESC de régul / ", n_b_besc, " BESC émis = ",
+          round(100 * n_r_besc / n_b_besc, 2), " %")
 }
 
 # --- 30. Conteneurs débarqués sans déclaration (Global Access) --------------------

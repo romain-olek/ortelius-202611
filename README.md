@@ -1,4 +1,4 @@
-Updated Nov 22 20226
+Updated Dec 10 2026
 
 # PAPN – Plan d'exploitation des données 2024 / 2025 (scripts R)
 
@@ -18,6 +18,13 @@ Les paquets manquants sont installés automatiquement : readxl, dplyr, tidyr, lu
 - l'indicateur 35 est supprimé ;
 - les indicateurs 36, 37, 43, 44, 45 et 46 sont ajoutés ;
 - les indicateurs 39 et 42 ne sont plus calculés.
+
+**Retours client du 10/12/2026.**
+- Indicateur 6 : BESC de régul / total des BESC émis du 01/02 au 30/06/2025 (base 1), soit 1 057 / 9 240 = **11,4 %**. Période paramétrable (`CONFIG$periode_ind6`). Onglets **Ind6_global** et **Ind6_mensuel**.
+- Nouvel indicateur **26bis** : délai entre le BAD (NAVIS, col. M) et le BAS douane (SYDONIA, col. W), par conteneur IM4, rapproché par n° de conteneur comme le 25. Calculé pour 2024 et 2025. Les négatifs (BAS avant le BAD, environ 9 %) sont conservés ; exclusion sous le P1 et au-dessus du P99.
+- Indicateur 38 : PNR ajouté à la provenance (`CONFIG$filtre_38`). Aucun mouvement PNR > KIN dans les bases 5 et 6 : le résultat est inchangé.
+- Croisement SH : regroupements produits du client (7 catégories et natures de marchandises, une version par année, dans `00_config.R`), limités aux indicateurs 22, 23, 24, 25, 26, 34 et 37. Remplace le croisement par sections et chapitres. Les codes hors plages sont listés dans l'onglet **SH_hors_regroupements**.
+- Indicateur 43 : à recalculer sur toutes les déclarations à réception de la nouvelle base de la douane.
 
 **Bases reçues en dernier.** Les bases 11 et 12 (NAVIS transbordement) et 13 et 14 (NAVIS export) sont intégrées : indicateurs 15, 44 et 45. Leurs colonnes sont décrites dans `CONFIG$colonnes_navis_tb` et `CONFIG$colonnes_navis_export`.
 
@@ -45,7 +52,8 @@ Les paquets manquants sont installés automatiquement : readxl, dplyr, tidyr, lu
   - **Synthese** : pour chaque indicateur et chaque année, l'effectif, la moyenne, la médiane, les P10, P25, P75 et P90, les exclusions et les alertes.
   - **Comparaison_2024_2025**, **Mensuel**, **Tranches**.
   - **Croisement_produit** : délais des indicateurs 22, 23, 24, 25, 26, 34 et 37 par catégorie de produit, soit le code SH11 (col. H des bases 15 et 16) et son libellé (col. I). Si un code a plusieurs libellés, le plus fréquent est retenu. Pour 37, le produit est celui de la base 17 (col. H et I). Pour 34, il est retrouvé par n° de conteneur dans SYDONIA et la base 17 ; les conteneurs absents sont regroupés sur une ligne « Non identifié ».
-  - **Croisement_SH** (sections et chapitres) et **Croisements_autres** (type de navire, zone de livraison, résultat scanner, taille, régime, destination).
+  - **Croisement_SH** : délais des indicateurs 22, 23, 24, 25, 26, 34 et 37 par regroupement produit du client (niveau 1 : catégorie ; niveau 2 : nature de marchandise), selon les 4 premiers chiffres du SH et le regroupement de l'année. **SH_hors_regroupements** : codes non couverts.
+  - **Croisements_autres** (type de navire, zone de livraison, résultat scanner, taille, régime, destination).
   - **Ind6_global**, **Ind6_par_SH**, **Ind30_non_dedouanes**, **Ind30_mensuel**, **GlobalAccess**.
   - **Rapprochements** : méthode de chaque rapprochement, clé, règle, lignes en entrée, rapprochées et perdues, et indicateurs concernés.
   - **Graphiques**, **Qualite_donnees**, **Anomalies**, **Non_calculables** et **Journal**.
@@ -57,8 +65,8 @@ Les paquets manquants sont installés automatiquement : readxl, dplyr, tidyr, lu
 ## Indicateurs calculés
 
 **Avec les données reçues :**
-- **2025** : 5 à 15, 17 à 30, 34, 37, 38, 44 et 45.
-- **2024** : 9 à 12, 14, 15, 17 à 23, 25 à 29, 34, 37, 38, 44 et 45.
+- **2025** : 5 à 15, 17 à 30 (dont 26bis), 34, 37, 38, 44 et 45.
+- **2024** : 9 à 12, 14, 15, 17 à 23, 25 à 29 (dont 26bis), 34, 37, 38, 44 et 45.
 
 **Dès réception de l'extraction SYDONIA export (base 18) :** 43 et 46.
 
@@ -85,7 +93,7 @@ Chaque indicateur compte une unité précise, donnée par la colonne `unite_obs`
 | Déclaration (DAU) | 5, 7, 22, 23, 26 |
 | Navire (escale) | 9, 10, 11, 12, 17, 18, 19, 20, 21 |
 | Connaissement (BL) | 6, 8 |
-| Conteneur | 13, 14, 15, 24, 25, 27, 28, 29, 34, 36, 37, 38, 43, 44, 45, 46 |
+| Conteneur | 13, 14, 15, 24, 25, 26bis, 27, 28, 29, 34, 36, 37, 38, 43, 44, 45, 46 |
 
 **Pourquoi la déclaration plutôt que le conteneur (5, 7, 22, 23, 26).** Dans SYDONIA, tous les conteneurs d'une même déclaration portent exactement les mêmes dates, le même BL et le même SH. C'est vérifié sur 100 % des 4 958 déclarations multi-conteneurs de 2025. Compter au conteneur n'ajoute donc aucune information et donne un poids double ou triple aux grosses déclarations. La colonne `n_conteneurs` indique le nombre de conteneurs couverts. Pour calculer au conteneur, passer `CONFIG$unite_douane` à `"conteneur"`.
 

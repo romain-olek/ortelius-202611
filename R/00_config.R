@@ -146,9 +146,111 @@ CONFIG <- list(
   # l'intitulé de colonne). Valeurs normalisées : PNR (Pointe-Noire),
   # BZV (Brazzaville), KIN (Kinshasa). Mettre NULL pour ne pas filtrer.
   filtre_34 = list(provenance = "PNR", destination = "BZV"),
-  filtre_38 = list(provenance = "BZV", destination = "KIN"),
+  # Ind. 38 : PNR ajouté à la provenance à la demande du client (10/12/2026)
+  filtre_38 = list(provenance = c("BZV", "PNR"), destination = "KIN"),
+
+  # --- Indicateur 6 : période de comparaison ---------------------------------
+  # La base 3 (BESC de régul) ne couvre que février à juin 2025 : le ratio est
+  # calculé sur le total des BESC émis (base 1) sur ces mêmes mois complets.
+  periode_ind6 = c(debut = "2025-02-01", fin = "2025-06-30"),
 
   # --- Tranches de délais pour les distributions -----------------------------
   tranches_heures = c(0, 6, 12, 24, 48, 72, 168, Inf),
   tranches_jours  = c(0, 1, 2, 3, 7, 15, 30, Inf)
 )
+
+# =============================================================================
+# Regroupements produits SH (client, déc. 2026) : catégorisation des
+# marchandises conteneurisées, une version par année (fichiers
+# « Regroupements produits SH - 2024 / 2025.pptx »).
+# Bornes en code SH à 4 chiffres (position), incluses. Une observation est
+# classée selon le regroupement de son année. Les codes hors de toutes les
+# plages vont dans « Hors regroupements ».
+# Croisement limité aux indicateurs IDS_REGROUPEMENT_SH.
+# =============================================================================
+IDS_REGROUPEMENT_SH <- c("22", "23", "24", "25", "26", "34", "37")
+
+# Niveau 1 : 7 catégories (plages simplifiées validées, notes « Romain »).
+# 2025, catégorie industrielle : la diapo indique 7202 à 8311 dans la plage
+# simplifiée, mais 8402 à 8549 et 8601 à 8907 dans le détail. On retient
+# 7202 à 8907 (9001 à 9209 passe en consommation courante en 2025).
+REGROUPEMENT_SH_CATEGORIES <- tibble::tribble(
+  ~annee, ~debut, ~fin, ~categorie,
+  2024, 202,  813,  "1 - Produits alimentaires frais ou congelés",
+  2024, 901,  2403, "2 - Produits des industries alimentaires, boissons, tabacs",
+  2024, 4202, 4601, "3 - Produits de consommation courante",
+  2024, 5007, 6704, "3 - Produits de consommation courante",
+  2024, 9401, 9619, "3 - Produits de consommation courante",
+  2024, 2501, 4017, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2024, 4704, 4911, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2024, 6802, 7020, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2024, 7202, 9209, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2024, 9306, 9306, "5 - Armes et munitions",
+  2024, 7118, 7118, "6 - Monnaies d'argent",
+  2024, 9801, 9801, "7 - Effets personnels",
+  2025, 202,  813,  "1 - Produits alimentaires frais ou congelés",
+  2025, 901,  2403, "2 - Produits des industries alimentaires, boissons, tabacs",
+  2025, 4202, 4601, "3 - Produits de consommation courante",
+  2025, 5007, 6704, "3 - Produits de consommation courante",
+  2025, 9001, 9209, "3 - Produits de consommation courante",
+  2025, 9401, 9619, "3 - Produits de consommation courante",
+  2025, 2501, 4017, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2025, 4704, 4911, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2025, 6802, 7020, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2025, 7202, 8907, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2025, 9306, 9306, "5 - Armes et munitions",
+  2025, 7118, 7118, "6 - Monnaies d'argent",
+  2025, 9801, 9801, "7 - Effets personnels"
+)
+
+# Niveau 2 : natures de marchandises (détail des diapos 2 à 4)
+.natures_communes <- tibble::tribble(
+  ~debut, ~fin, ~nature,
+  202,  210,  "Viandes et abats (frais ou congelés)",
+  302,  305,  "Poissons (frais, congelés ou séchés)",
+  602,  714,  "Plantes, semences, légumes, légumineuses",
+  801,  813,  "Fruits",
+  901,  1404, "Café, thé, épices, céréales, riz, farines, malt",
+  1601, 1604, "Saucisses, conserves de viandes et poissons",
+  1701, 1905, "Sucre, chocolat, pâtes, biscuits, boulangerie",
+  3901, 4017, "Matières plastiques et caoutchouc",
+  4202, 4203, "Maroquinerie (cartables, ceintures, sacs, valises)",
+  4402, 4601, "Bois, liège, vannerie",
+  4704, 4911, "Pâtes de bois, papier, livres et imprimés",
+  5007, 6308, "Matières textiles, vêtements, linge de maison",
+  6309, 6310, "Articles de friperie",
+  6401, 6704, "Chaussures, coiffures, parapluies",
+  6802, 7020, "Ouvrages en pierre, céramique et verre",
+  7118, 7118, "Monnaies d'argent",
+  7202, 8311, "Métaux communs et ouvrages",
+  8402, 8549, "Machines, appareils et matériel électriques",
+  8601, 8907, "Matériel de transport (véhicules, remorques, cycles, motos)",
+  9001, 9209, "Fibres optiques, instruments de mesure, médicaux, musique",
+  9306, 9306, "Armes et munitions",
+  9401, 9619, "Meubles, jouets et ouvrages divers",
+  9801, 9801, "Effets personnels sans caractère commercial"
+)
+REGROUPEMENT_SH_NATURES <- dplyr::bind_rows(
+  dplyr::bind_rows(.natures_communes, tibble::tribble(
+    ~debut, ~fin, ~nature,
+    401,  406,  "Lait, yaourt, beurre, fromages, miel",
+    504,  504,  "Boyaux, vessies et estomacs d'animaux",
+    1503, 1517, "Graisses et huiles animales ou végétales",
+    # La diapo 2024 indique 2202 à 2403, mais le libellé (conserves de
+    # légumes et fruits, jus, sauces, potages) couvre les chapitres 20 et 21 :
+    # on retient 2001 comme en 2025.
+    2001, 2403, "Conserves, boissons, sauces, tabacs",
+    2501, 2526, "Sel, chaux, plâtre, ciments",
+    2701, 2715, "Houille, coke, produits pétroliers",
+    2804, 3824, "Produits des industries chimiques")) |> dplyr::mutate(annee = 2024),
+  dplyr::bind_rows(.natures_communes, tibble::tribble(
+    ~debut, ~fin, ~nature,
+    401,  409,  "Lait, yaourt, beurre, fromages, miel",
+    504,  508,  "Boyaux, vessies et estomacs d'animaux, plumes",
+    1503, 1521, "Graisses et huiles animales ou végétales",
+    2001, 2403, "Conserves, boissons, sauces, tabacs",
+    2501, 2601, "Sel, chaux, plâtre, ciments, minerais de fer",
+    2703, 2715, "Houille, tourbe, produits pétroliers",
+    2804, 3827, "Produits des industries chimiques")) |> dplyr::mutate(annee = 2025)
+)
+rm(.natures_communes)

@@ -131,8 +131,56 @@ CROISEMENTS <- map_dfr(names(DIMENSIONS), croiser) |>
   select(dimension, id, libelle, unite_obs, unite, annee, modalite, n, part_obs, moyenne, mediane, p90) |>
   arrange(dimension, num_id(id), annee, desc(n))
 
-CROISEMENTS_SH  <- CROISEMENTS |> filter(dimension %in% c("Section du SH", "Chapitre du SH"))
 CROISEMENTS_AUT <- CROISEMENTS |> filter(!dimension %in% c("Section du SH", "Chapitre du SH"))
+
+# Croisement SH : regroupements produits du client (catégories et natures,
+# 00_config.R), uniquement pour les indicateurs IDS_REGROUPEMENT_SH. Chaque
+# observation est classée selon le regroupement de son année, à partir des
+# 4 premiers chiffres de son code SH11.
+classer_sh <- function(sh4, annee, table, col) {
+  res <- rep(NA_character_, length(sh4))
+  for (k in seq_len(nrow(table))) {
+    r <- table[k, ]
+    sel <- is.na(res) & !is.na(sh4) & annee == r$annee & sh4 >= r$debut & sh4 <= r$fin
+    res[sel] <- r[[col]]
+  }
+  res
+}
+CROISEMENTS_SH <- NULL
+if ("produit_sh11" %in% names(obs)) {
+  obs_sh <- obs |>
+    filter(id %in% IDS_REGROUPEMENT_SH) |>
+    mutate(sh4 = suppressWarnings(as.integer(str_sub(produit_sh11, 1, 4))),
+           categorie_sh = classer_sh(sh4, annee, REGROUPEMENT_SH_CATEGORIES, "categorie"),
+           nature_sh    = classer_sh(sh4, annee, REGROUPEMENT_SH_NATURES, "nature"),
+           categorie_sh = case_when(is.na(sh4) ~ "Non identifié (conteneur absent de SYDONIA)",
+                                    is.na(categorie_sh) ~ "Hors regroupements",
+                                    TRUE ~ categorie_sh),
+           nature_sh    = case_when(is.na(sh4) ~ "Non identifié (conteneur absent de SYDONIA)",
+                                    is.na(nature_sh) ~ "Hors regroupements",
+                                    TRUE ~ nature_sh))
+  stats_sh <- function(d, ...) d |>
+    group_by(id, annee, ...) |>
+    summarise(n = n(), moyenne = mean(delai), mediane = median(delai),
+              p25 = unname(quantile(delai, 0.25)), p75 = unname(quantile(delai, 0.75)),
+              p90 = unname(quantile(delai, 0.9)), .groups = "drop") |>
+    group_by(id, annee) |> mutate(part_obs = n / sum(n)) |> ungroup()
+  CROISEMENTS_SH <- bind_rows(
+    stats_sh(obs_sh, categorie_sh) |> mutate(niveau = "1 - Catégorie", nature_sh = "(toutes)"),
+    stats_sh(obs_sh, categorie_sh, nature_sh) |> mutate(niveau = "2 - Nature de marchandise")) |>
+    left_join(meta |> select(id, libelle, unite, unite_obs), by = "id") |>
+    select(niveau, id, libelle, unite_obs, unite, annee, categorie_sh, nature_sh,
+           n, part_obs, moyenne, mediane, p25, p75, p90) |>
+    arrange(niveau, num_id(id), annee, categorie_sh, desc(n))
+  # Contrôle : codes SH4 hors regroupements (pour compléter les plages)
+  HORS_REGROUPEMENT_SH <- obs_sh |>
+    filter(categorie_sh == "Hors regroupements" | nature_sh == "Hors regroupements") |>
+    count(annee, sh4, categorie_sh, nature_sh, name = "n_obs") |>
+    arrange(annee, desc(n_obs))
+  log_msg("Regroupements SH : ", sum(obs_sh$categorie_sh == "Hors regroupements"),
+          " observations hors catégories, ", sum(obs_sh$nature_sh == "Hors regroupements"),
+          " hors natures, sur ", nrow(obs_sh))
+}
 
 # Catégorie de produit : code SH11 (col. H) et libellé (col. I) de SYDONIA
 # (bases 15 et 16). Indicateurs 22, 23, 24, 25, 26, 34 et 37.
@@ -140,7 +188,7 @@ CROISEMENTS_AUT <- CROISEMENTS |> filter(!dimension %in% c("Section du SH", "Cha
 # conteneur figure dans SYDONIA Bureau Port : les autres observations sont
 # gardées sur une ligne "non identifié", pour que part_obs reste sur la base
 # de tous les délais retenus.
-IDS_PRODUIT <- c("22", "23", "24", "25", "26", "34", "37")
+IDS_PRODUIT <- IDS_REGROUPEMENT_SH
 CROISEMENT_PRODUIT <- NULL
 if ("produit_sh11" %in% names(obs)) {
   CROISEMENT_PRODUIT <- obs |>
@@ -226,7 +274,7 @@ ANOMALIES <- tribble(
     sum(tbc$sortie < tbc$entree, na.rm = TRUE),
   "TBC", "Mouvements PNR > BZV (périmètre de l'indicateur 34)",
     sum(tbc$provenance %in% CONFIG$filtre_34$provenance & tbc$destination %in% CONFIG$filtre_34$destination),
-  "TBC", "Mouvements BZV > KIN (périmètre de l'indicateur 38)",
+  "TBC", paste0("Mouvements ", paste(CONFIG$filtre_38$provenance, collapse = "/"), " > ", paste(CONFIG$filtre_38$destination, collapse = "/"), " (périmètre de l'indicateur 38)"),
     sum(tbc$provenance %in% CONFIG$filtre_38$provenance & tbc$destination %in% CONFIG$filtre_38$destination),
   "TBC", "Mouvements sans provenance ou sans destination (col. P ou Q vide)",
     sum(is.na(tbc$provenance) | is.na(tbc$destination)),
