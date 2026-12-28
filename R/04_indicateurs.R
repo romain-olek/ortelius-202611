@@ -40,7 +40,7 @@ REF <- tribble(
   "27", "I",           "Délai entre l'émission du BAD et le chargement sur la remorque",                              "heures", list(2024, 2025), FALSE, "NAVIS",                         "N - M",                      "Émission du BAD",
   "28", "I",           "Délai entre l'émission du BAD et la livraison",                                               "heures", list(2024, 2025), FALSE, "NAVIS",                         "P - M",                      "Émission du BAD",
   "29", "I",           "Délai entre la livraison et le retour du conteneur vide",                                     "jours",  list(2024, 2025), FALSE, "NAVIS",                         "U - P",                      "Livraison",
-  "34", "TN&TI",       "Délai moyen de transit entre Congo Terminal (remise du BAD) et l'entrée dans TBC",            "jours",  list(2024, 2025), FALSE, "NAVIS + TBC",                   "D (TBC) - M (NAVIS) ; provenance (col. P) = PNR et destination (col. Q) = BZV",        "Entrée au parc TBC",
+  "34", "TN&TI",       "Délai moyen de transit entre Congo Terminal (remise du BAD) et l'entrée dans TBC",            "jours",  list(2024, 2025), FALSE, "NAVIS + TBC",                   "D (TBC) - M (NAVIS) ; provenance > destination (col. P > Q) = PNR > BZV ou BZV > KIN ; mouvements rapprochés d'un BAD NAVIS",        "Entrée au parc TBC",
   "36", "TI",          "Délai entre l'apurement de l'IM8 au BEACH et le dépôt de l'EX3 au bureau du BEACH",           "jours",  list(2024, 2025), FALSE, "Base 17 (BEACH)",               "W - M",                      "Apurement de l'IM8",
   "37", "TI",          "Délai entre la prise en charge de l'IM8 par le BEACH et la prise en charge du conteneur par TBC", "jours", list(2024, 2025), TRUE, "Base 17 + TBC",               "D (TBC) - M (BEACH)",        "Apurement de l'IM8",
   "38", "TI",          "Délai entre l'arrivée au parc TBC et l'embarquement sur la barge pour Kinshasa",              "jours",  list(2024, 2025), FALSE, "TBC",                           "Sortie - entrée (E - D en 2025 / F - D en 2024) ; provenance (col. P) = BZV et destination (col. Q) = KIN", "Entrée au parc TBC",
@@ -212,19 +212,28 @@ ajouter("27", navis |> transmute(date_ref = bad, delai_h = diff_h(chargement_rem
 ajouter("28", navis |> transmute(date_ref = bad, delai_h = diff_h(livraison, bad), zone_livraison = type_livraison))
 ajouter("29", navis |> transmute(date_ref = livraison, delai_h = diff_h(retour_vide, livraison), zone_livraison = type_livraison))
 
-# Filtre provenance / destination TBC (NULL = pas de filtre sur la colonne)
+# Filtre provenance / destination TBC (NULL = pas de filtre sur la colonne).
+# Option `flux` : liste de couples c(provenance, destination) acceptés.
+garder_tbc <- function(provenance, destination, filtre) {
+  if (!is.null(filtre$flux))
+    return(paste(provenance, destination) %in% map_chr(filtre$flux, paste, collapse = " "))
+  (is.null(filtre$provenance) | provenance %in% filtre$provenance) &
+    (is.null(filtre$destination) | destination %in% filtre$destination)
+}
+decrire_filtre_tbc <- function(filtre) {
+  if (!is.null(filtre$flux)) return(paste(map_chr(filtre$flux, paste, collapse = " > "), collapse = " ou "))
+  paste0(paste(filtre$provenance, collapse = "/"), " > ", paste(filtre$destination, collapse = "/"))
+}
 filtrer_tbc <- function(df, filtre, id) {
   n0 <- nrow(df)
-  if (!is.null(filtre$provenance))  df <- df |> filter(provenance %in% filtre$provenance)
-  if (!is.null(filtre$destination)) df <- df |> filter(destination %in% filtre$destination)
-  log_msg("Indicateur ", id, " : filtre TBC provenance = ", paste(filtre$provenance, collapse = "/"),
-          ", destination = ", paste(filtre$destination, collapse = "/"), " -> ", nrow(df), " / ", n0, " mouvements")
+  df <- df |> filter(garder_tbc(provenance, destination, filtre))
+  log_msg("Indicateur ", id, " : filtre TBC ", decrire_filtre_tbc(filtre), " -> ", nrow(df), " / ", n0, " mouvements")
   df
 }
 
 # --- 34. BAD -> entrée TBC ----------------------------------------------------------
 if (!is.null(lien_tbc_navis)) {
-  # Filtre du plan : provenance (col. P) = PNR et destination (col. Q) = BZV
+  # Couples provenance > destination (col. P > Q) : PNR > BZV et BZV > KIN
   tbc34 <- filtrer_tbc(tbc, CONFIG$filtre_34, "34")
   ajouter("34", tbc34 |> inner_join(lien_tbc_navis, by = "id_tbc") |>
             left_join(sh_par_tc, by = "tc") |>
