@@ -21,9 +21,11 @@ Les paquets manquants sont installés automatiquement : readxl, dplyr, tidyr, lu
 
 **Retours client du 10/12/2026.**
 - Indicateur 6 : BESC de régul / total des BESC émis du 01/02 au 30/06/2025 (base 1), soit 1 057 / 9 240 = **11,4 %**. Période paramétrable (`CONFIG$periode_ind6`). Onglets **Ind6_global** et **Ind6_mensuel**.
-- Nouvel indicateur **26bis** : délai entre le BAD (NAVIS, col. M) et le BAS douane (SYDONIA, col. W), par conteneur IM4, rapproché par n° de conteneur comme le 25. Calculé pour 2024 et 2025. Les négatifs (BAS avant le BAD, environ 9 %) sont conservés ; exclusion sous le P1 et au-dessus du P99.
+- Nouvel indicateur **26bis** : délai entre le BAD (NAVIS, col. M) et le BAS douane (SYDONIA, col. W), par conteneur IM4, rapproché par n° de conteneur comme le 25. Calculé pour 2024 et 2025. Les négatifs (BAS avant le BAD, environ 9 %) sont conservés : BAD et BAS sont délivrés en parallèle dans deux SI (confirmé par le client) ; exclusion sous le P1 et au-dessus du P99.
 - Indicateur 38 : PNR ajouté à la provenance (`CONFIG$filtre_38`). Aucun mouvement PNR > KIN dans les bases 5 et 6 : le résultat est inchangé.
-- Croisement SH : regroupements produits du client (7 catégories et natures de marchandises, une version par année, dans `00_config.R`), limités aux indicateurs 22, 23, 24, 25, 26, 34 et 37. Remplace le croisement par sections et chapitres. Les codes hors plages sont listés dans l'onglet **SH_hors_regroupements**.
+- Croisement SH : regroupements produits du client (7 catégories et natures de marchandises, une version par année, dans `00_config.R` ; instruments 9001-9209 en catégorie industrielle les deux années, validé le 13/12/2026), limités aux indicateurs 22, 23, 24, 25, 26, 34 et 37. Remplace le croisement par sections et chapitres. Les codes hors plages sont listés dans l'onglet **SH_hors_regroupements**.
+- Indicateur 34 (validé le 15/12/2026) : mouvements TBC PNR > BZV **et BZV > KIN** rapprochés d'un BAD NAVIS. TBC note BZV > KIN les conteneurs arrivés de Pointe-Noire et repartant vers Kinshasa ; le seul filtre PNR > BZV ne gardait qu'environ 86 conteneurs en 2025. Désormais 1 598 conteneurs en 2024 et 2 335 en 2025, médiane 4 jours. Couples paramétrables dans `CONFIG$filtre_34$flux`.
+- Indicateur 37 : écart avec le 34 en cours d'investigation par le client (douane et TBC).
 - Indicateur 43 : à recalculer sur toutes les déclarations à réception de la nouvelle base de la douane.
 
 **Bases reçues en dernier.** Les bases 11 et 12 (NAVIS transbordement) et 13 et 14 (NAVIS export) sont intégrées : indicateurs 15, 44 et 45. Leurs colonnes sont décrites dans `CONFIG$colonnes_navis_tb` et `CONFIG$colonnes_navis_export`.

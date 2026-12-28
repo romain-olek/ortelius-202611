@@ -145,7 +145,12 @@ CONFIG <- list(
   # Colonne P = provenance, colonne Q = destination (bases 5 et 6, lues par
   # l'intitulé de colonne). Valeurs normalisées : PNR (Pointe-Noire),
   # BZV (Brazzaville), KIN (Kinshasa). Mettre NULL pour ne pas filtrer.
-  filtre_34 = list(provenance = "PNR", destination = "BZV"),
+  # Ind. 34 : couples provenance > destination retenus (option `flux`).
+  # Validé par le client le 15/12/2026 : TBC note BZV > KIN les conteneurs
+  # arrivés de Pointe-Noire et repartant vers Kinshasa (transit international) ;
+  # le seul couple PNR > BZV du plan ne gardait que les imports vers Brazzaville.
+  # Seuls les mouvements rapprochés d'un BAD NAVIS sont retenus.
+  filtre_34 = list(flux = list(c("PNR", "BZV"), c("BZV", "KIN"))),
   # Ind. 38 : PNR ajouté à la provenance à la demande du client (10/12/2026)
   filtre_38 = list(provenance = c("BZV", "PNR"), destination = "KIN"),
 
@@ -173,7 +178,10 @@ IDS_REGROUPEMENT_SH <- c("22", "23", "24", "25", "26", "34", "37")
 # Niveau 1 : 7 catégories (plages simplifiées validées, notes « Romain »).
 # 2025, catégorie industrielle : la diapo indique 7202 à 8311 dans la plage
 # simplifiée, mais 8402 à 8549 et 8601 à 8907 dans le détail. On retient
-# 7202 à 8907 (9001 à 9209 passe en consommation courante en 2025).
+# 7202 à 8907. 9001 à 9209 (instruments) : la diapo 2025 les classe en
+# consommation courante ; à la demande du client (13/12/2026), ils restent en
+# industriel comme en 2024, pour comparer les deux années.
+# Les deux années ont ainsi les mêmes catégories : 7202 à 9209.
 REGROUPEMENT_SH_CATEGORIES <- tibble::tribble(
   ~annee, ~debut, ~fin, ~categorie,
   2024, 202,  813,  "1 - Produits alimentaires frais ou congelés",
@@ -192,12 +200,11 @@ REGROUPEMENT_SH_CATEGORIES <- tibble::tribble(
   2025, 901,  2403, "2 - Produits des industries alimentaires, boissons, tabacs",
   2025, 4202, 4601, "3 - Produits de consommation courante",
   2025, 5007, 6704, "3 - Produits de consommation courante",
-  2025, 9001, 9209, "3 - Produits de consommation courante",
   2025, 9401, 9619, "3 - Produits de consommation courante",
   2025, 2501, 4017, "4 - Produits et composants industriels ou professionnels, moyens de transport",
   2025, 4704, 4911, "4 - Produits et composants industriels ou professionnels, moyens de transport",
   2025, 6802, 7020, "4 - Produits et composants industriels ou professionnels, moyens de transport",
-  2025, 7202, 8907, "4 - Produits et composants industriels ou professionnels, moyens de transport",
+  2025, 7202, 9209, "4 - Produits et composants industriels ou professionnels, moyens de transport",
   2025, 9306, 9306, "5 - Armes et munitions",
   2025, 7118, 7118, "6 - Monnaies d'argent",
   2025, 9801, 9801, "7 - Effets personnels"
